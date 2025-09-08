@@ -1,0 +1,190 @@
+import pygame
+import random
+import os
+import tkinter as tk
+from tkinter import messagebox
+
+pygame.init()
+
+# Constantes
+MARGIN = 20
+CHAR_SCALE_RATIO = 0.035
+FPS = 60
+GREEN = (0, 255, 0)
+RED = (255, 0, 0)
+
+START_TIME = 50
+PENALTY = 5
+
+BASE_DIR = os.path.dirname(__file__)
+
+# Fenêtre
+SCREEN_WIDTH, SCREEN_HEIGHT = 1920, 1080
+screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+pygame.display.set_caption("Jeu des différences")
+
+# Fond (choix aléatoire)
+bg_filename = random.choice(["background.jpg", "background_2.jpg"])
+bg_path = os.path.join(BASE_DIR, "assets", bg_filename)
+if not os.path.exists(bg_path):
+    raise FileNotFoundError(f"Image de fond introuvable : {bg_path}")
+
+bg = pygame.image.load(bg_path)
+bg = pygame.transform.smoothscale(bg, (SCREEN_WIDTH, SCREEN_HEIGHT))
+bg_rect = bg.get_rect(topleft=(0, 0))
+bg = bg.convert()
+
+clock = pygame.time.Clock()
+font = pygame.font.SysFont("Helvetica", 36)
+
+# Personnage
+class Character(pygame.sprite.Sprite):
+    def __init__(self, image_path, scale_size):
+        super().__init__()
+        image = pygame.image.load(image_path).convert_alpha()
+        image = pygame.transform.smoothscale(image, scale_size)
+        image.set_alpha(110)
+        self.image = image
+        self.rect = self.image.get_rect()
+        self.found = False
+
+# Menu principal
+def show_menu():
+    menu_font = pygame.font.SysFont("Helvetica", 80)
+    play_button = pygame.Rect(SCREEN_WIDTH // 2 - 150, SCREEN_HEIGHT // 2 - 60, 300, 120)
+    while True:
+        screen.fill((200, 220, 255))
+        title = menu_font.render("Jeux videos", True, (0, 100, 0))
+        screen.blit(title, (SCREEN_WIDTH // 2 - title.get_width() // 2, 200))
+        pygame.draw.rect(screen, (0, 180, 0), play_button)
+        play_text = font.render("Cherche-et-Trouve", True, (255, 255, 255))
+        screen.blit(play_text, (play_button.x + 70, play_button.y + 35))
+        pygame.display.flip()
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                exit()
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if play_button.collidepoint(event.pos):
+                    return
+
+def load_characters(folder, bg_rect):
+    characters = []
+    img_path = os.path.join(BASE_DIR, folder, "shrek_image.png")
+    if not os.path.exists(img_path):
+        raise FileNotFoundError(f"Image introuvable : {img_path}")
+    target_width = int(bg_rect.width * CHAR_SCALE_RATIO)
+    target_height = int(bg_rect.height * CHAR_SCALE_RATIO)
+    for _ in range(6):
+        ch = Character(img_path, (target_width, target_height))
+        characters.append(ch)
+    return characters
+
+def place_characters(characters, bg_rect):
+    for ch in characters:
+        max_x = max(MARGIN, bg_rect.width - ch.rect.width - MARGIN)
+        max_y = max(MARGIN, bg_rect.height - ch.rect.height - MARGIN)
+        ch.rect.x = random.randint(MARGIN, max_x)
+        ch.rect.y = random.randint(MARGIN, max_y)
+
+def draw_timer(time_left):
+    screen.blit(font.render(f"Temps: {time_left} seconds", True, (0, 0, 0)), (10, 10))
+
+def show_popup_victory():
+    root = tk.Tk()
+    root.withdraw()
+    result = messagebox.askquestion("Victoire !", "Bravo, tous trouvés !\nVoulez-vous recommencer ?", icon='info')
+    root.destroy()
+    return result == 'yes'
+
+def show_popup_gameover():
+    root = tk.Tk()
+    root.withdraw()
+    result = messagebox.askquestion("Temps écoulé", "Vous avez perdu !\nVoulez-vous recommencer ?", icon='warning')
+    root.destroy()
+    return result == 'yes'
+
+def show_screamer():
+    donkey_path = os.path.join(BASE_DIR, "assets", "donkey.png")
+    if not os.path.exists(donkey_path):
+        raise FileNotFoundError(f"Image screamer introuvable : {donkey_path}")
+    donkey_img = pygame.image.load(donkey_path)
+    donkey_img = pygame.transform.smoothscale(donkey_img, (SCREEN_WIDTH, SCREEN_HEIGHT))
+    screen.blit(donkey_img, (0, 0))
+    pygame.display.flip()
+    pygame.mixer.init()
+    # Optionnel : jouer un son fort ici
+    pygame.time.delay(1500)  # Affiche le screamer pendant 1,5 seconde
+
+def main():
+    show_menu()
+    while True:
+        characters = load_characters(os.path.join("assets", "characters"), bg_rect)
+        place_characters(characters, bg_rect)
+        all_sprites = pygame.sprite.Group(characters)
+
+        time_left = START_TIME
+        last_tick = pygame.time.get_ticks()
+
+        game_over = False
+        victory = False
+
+        running = True
+        while running:
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    pygame.quit()
+                    return
+
+                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and not game_over:
+                    mouse_pos = event.pos
+                    clicked_on_character = False
+                    for ch in characters:
+                        if ch.rect.collidepoint(mouse_pos) and not ch.found:
+                            ch.found = True
+                            clicked_on_character = True
+                    if not clicked_on_character:
+                        time_left = max(0, time_left - PENALTY)
+
+            if not game_over:
+                now = pygame.time.get_ticks()
+                if now - last_tick >= 1000:
+                    time_left = max(0, time_left - 1)
+                    last_tick = now
+
+                if time_left <= 0:
+                    game_over = True
+                elif all(ch.found for ch in characters):
+                    victory = True
+                    game_over = True
+
+            screen.blit(bg, (0, 0))
+            all_sprites.draw(screen)
+
+            for ch in characters:
+                if ch.found:
+                    center = ch.rect.center
+                    radius = max(ch.rect.width, ch.rect.height) // 2 + 5
+                    pygame.draw.circle(screen, RED, center, radius, 3)
+
+            draw_timer(time_left)
+            pygame.display.flip()
+            clock.tick(FPS)
+
+            if game_over:
+                pygame.display.flip()
+                pygame.time.delay(500)
+                if victory:
+                    restart = show_popup_victory()
+                else:
+                    show_screamer()
+                    restart = show_popup_gameover()
+
+                if not restart:
+                    pygame.quit()
+                    return
+                else:
+                    running = False
+
+if __name__ == "__main__":
+    main()
