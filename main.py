@@ -50,15 +50,30 @@ class Character(pygame.sprite.Sprite):
 
 # Menu principal
 def show_menu():
+    arcade_path = os.path.join(BASE_DIR, "assets", "arcade.png")
+    if not os.path.exists(arcade_path):
+        raise FileNotFoundError(f"Image de menu introuvable : {arcade_path}")
+    arcade_img = pygame.image.load(arcade_path)
+    arcade_img = pygame.transform.smoothscale(arcade_img, (SCREEN_WIDTH, SCREEN_HEIGHT))
+
     menu_font = pygame.font.SysFont("Helvetica", 80)
-    play_button = pygame.Rect(SCREEN_WIDTH // 2 - 150, SCREEN_HEIGHT // 2 - 60, 300, 120)
+    button_font = pygame.font.SysFont("Helvetica", 48)
+    play_button = pygame.Rect(SCREEN_WIDTH // 2 - 200, SCREEN_HEIGHT // 2 - 80, 400, 80)
+    quit_button = pygame.Rect(SCREEN_WIDTH // 2 - 200, SCREEN_HEIGHT // 2 + 20, 400, 80)
+
     while True:
-        screen.fill((200, 220, 255))
-        title = menu_font.render("Jeux videos", True, (0, 100, 0))
-        screen.blit(title, (SCREEN_WIDTH // 2 - title.get_width() // 2, 200))
+        screen.blit(arcade_img, (0, 0))
         pygame.draw.rect(screen, (0, 180, 0), play_button)
-        play_text = font.render("Cherche-et-Trouve", True, (255, 255, 255))
-        screen.blit(play_text, (play_button.x + 70, play_button.y + 35))
+        pygame.draw.rect(screen, (180, 0, 0), quit_button)
+
+        play_text = button_font.render("Lancer le jeu", True, (255, 255, 255))
+        quit_text = button_font.render("Quitter", True, (255, 255, 255))
+
+        screen.blit(play_text, (play_button.x + (play_button.width - play_text.get_width()) // 2,
+                                play_button.y + (play_button.height - play_text.get_height()) // 2))
+        screen.blit(quit_text, (quit_button.x + (quit_button.width - quit_text.get_width()) // 2,
+                                quit_button.y + (quit_button.height - quit_text.get_height()) // 2))
+
         pygame.display.flip()
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -67,6 +82,9 @@ def show_menu():
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if play_button.collidepoint(event.pos):
                     return
+                elif quit_button.collidepoint(event.pos):
+                    pygame.quit()
+                    exit()
 
 def load_characters(folder, bg_rect):
     characters = []
