@@ -60,19 +60,24 @@ def show_menu():
     button_font = pygame.font.SysFont("Helvetica", 48)
     play_button = pygame.Rect(SCREEN_WIDTH // 2 - 200, SCREEN_HEIGHT // 2 - 80, 400, 80)
     quit_button = pygame.Rect(SCREEN_WIDTH // 2 - 200, SCREEN_HEIGHT // 2 + 20, 400, 80)
+    choose_game = pygame.Rect(SCREEN_WIDTH // 2 - 300, SCREEN_HEIGHT // 2 - 200, 600, 100)
 
     while True:
         screen.blit(arcade_img, (0, 0))
         pygame.draw.rect(screen, (0, 180, 0), play_button)
         pygame.draw.rect(screen, (180, 0, 0), quit_button)
+        pygame.draw.rect(screen, (0, 0, 180), choose_game)
 
         play_text = button_font.render("Lancer le jeu", True, (255, 255, 255))
         quit_text = button_font.render("Quitter", True, (255, 255, 255))
+        menu_game = menu_font.render("Choix des jeux", True, (255, 255, 23))
 
         screen.blit(play_text, (play_button.x + (play_button.width - play_text.get_width()) // 2,
                                 play_button.y + (play_button.height - play_text.get_height()) // 2))
         screen.blit(quit_text, (quit_button.x + (quit_button.width - quit_text.get_width()) // 2,
                                 quit_button.y + (quit_button.height - quit_text.get_height()) // 2))
+        screen.blit(menu_game, (choose_game.x + (choose_game.width - menu_game.get_width()) // 2,
+                                choose_game.y + (choose_game.height - menu_game.get_height()) // 2))
 
         pygame.display.flip()
         for event in pygame.event.get():
@@ -131,8 +136,7 @@ def show_screamer():
     screen.blit(donkey_img, (0, 0))
     pygame.display.flip()
     pygame.mixer.init()
-    # Optionnel : jouer un son fort ici
-    pygame.time.delay(1500)  # Affiche le screamer pendant 1,5 seconde
+    pygame.time.delay(1500)
 
 def main():
     show_menu()
