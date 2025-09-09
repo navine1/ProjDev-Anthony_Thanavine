@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import messagebox
 
 pygame.init()
+pygame.mixer.init()
 
 # Constantes
 MARGIN = 20
@@ -36,6 +37,9 @@ bg = bg.convert()
 
 clock = pygame.time.Clock()
 font = pygame.font.SysFont("Helvetica", 36)
+
+# Canal réservé pour le son de défaite
+FAIL_CHANNEL = pygame.mixer.Channel(1)
 
 # Personnage
 class Character(pygame.sprite.Sprite):
@@ -135,12 +139,53 @@ def show_screamer():
     donkey_img = pygame.transform.smoothscale(donkey_img, (SCREEN_WIDTH, SCREEN_HEIGHT))
     screen.blit(donkey_img, (0, 0))
     pygame.display.flip()
-    pygame.mixer.init()
-    pygame.time.delay(1500)
+    fail_path = os.path.join(BASE_DIR, "assets", "song", "Fail.mp3")
+    if os.path.exists(fail_path):
+        fail_sound = pygame.mixer.Sound(fail_path)
+        pygame.event.pump()
+        FAIL_CHANNEL.play(fail_sound)
+        start_time = pygame.time.get_ticks()
+        duration = int(fail_sound.get_length() * 1000)
+        # Boucle d'attente précise, traite les events pour éviter le gel
+        while pygame.time.get_ticks() - start_time < duration:
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    pygame.quit()
+                    exit()
+            screen.blit(donkey_img, (0, 0))
+            pygame.display.flip()
+            pygame.time.delay(20)
+    else:
+        print(f"Son de défaite introuvable : {fail_path}")
+        pygame.time.delay(1500)
+
+def play_theme_music():
+    theme_path = os.path.join(BASE_DIR, "assets","song", "theme_song_shrek.mp3")
+    if os.path.exists(theme_path):
+        pygame.mixer.music.stop()  # Stoppe toute musique précédente
+        pygame.mixer.music.load(theme_path)
+        pygame.mixer.music.play(-1)
+    else:
+        print(f"Musique de thème introuvable : {theme_path}")
+
+def stop_theme_music():
+    pygame.mixer.music.stop()
+
+def play_fail_sound():
+    fail_path = os.path.join(BASE_DIR, "assets","song", "Fail.mp3")
+    if os.path.exists(fail_path):
+        fail_sound = pygame.mixer.Sound(fail_path)
+        pygame.event.pump()  # Flush des événements pour éviter les blocages
+        FAIL_CHANNEL.play(fail_sound)
+        while FAIL_CHANNEL.get_busy():
+            pygame.time.delay(50)
+    else:
+        print(f"Son de défaite introuvable : {fail_path}")
 
 def main():
     show_menu()
     while True:
+        play_theme_music()
         characters = load_characters(os.path.join("assets", "characters"), bg_rect)
         place_characters(characters, bg_rect)
         all_sprites = pygame.sprite.Group(characters)
@@ -197,9 +242,11 @@ def main():
                 pygame.display.flip()
                 pygame.time.delay(500)
                 if victory:
+                    stop_theme_music()
                     restart = show_popup_victory()
                 else:
-                    show_screamer()
+                    stop_theme_music()
+                    show_screamer()  # Le son fail est maintenant joué dans show_screamer()
                     restart = show_popup_gameover()
 
                 if not restart:
