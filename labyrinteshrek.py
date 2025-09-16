@@ -9,14 +9,13 @@ FPS = 60
 CELL = 28
 LEVELS = 3
 ERRORS_MAX = 5
-OGRE_SPAWN_STEPS = 4  # pas avant apparition de l’ogre
+OGRE_SPAWN_STEPS = 4  # pas avant apparition de Shrek
 
 # Couleurs
 GREEN_BG = (18, 44, 28)
 TEXT = (230, 240, 230)
 ACCENT = (130, 200, 140)
 DARK = (8, 20, 12)
-RED = (210, 70, 70)
 YELLOW = (245, 210, 100)
 WHITE = (255, 255, 255)
 WALL = (30, 70, 50)
@@ -30,6 +29,10 @@ clock = pygame.time.Clock()
 
 FONT = pygame.font.SysFont("consolas", 22)
 FONT_BIG = pygame.font.SysFont("consolas", 32, bold=True)
+
+# ---------- Charger image Shrek ----------
+shrek_img = pygame.image.load("assets/tete_shrek.png").convert_alpha()
+shrek_img = pygame.transform.smoothscale(shrek_img, (CELL+10, CELL+10))  # Shrek plus grand que la case
 
 # ---------- Utils ----------
 def draw_text(surf, text, pos, color=TEXT, font=FONT, center=False):
@@ -70,7 +73,15 @@ def draw_errors(errs):
         c = (60,120,80) if i < ERRORS_MAX-errs else (90,40,40)
         pygame.draw.polygon(screen, c, [(x+100+i*16,20),(x+108+i*16,12),(x+118+i*16,20),(x+108+i*16,34)])
 
-def toggle_fullscreen(): pygame.display.toggle_fullscreen()
+# ---------- Plein écran ----------
+fullscreen = False
+def toggle_fullscreen():
+    global screen, fullscreen
+    fullscreen = not fullscreen
+    if fullscreen:
+        screen = pygame.display.set_mode((0,0), pygame.FULLSCREEN)  # vrai plein écran
+    else:
+        screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
 
 def check_quit():
     for e in pygame.event.get():
@@ -116,9 +127,9 @@ class IntroScene:
     def run(self):
         while self.gs.scene_index==0:
             check_quit(); screen.fill(GREEN_BG)
-            draw_panel("PUZZLE DU MARAIS — Entrée pour commencer")
-            draw_text(screen,"3 épreuves : labyrinthe (avec l’ogre), devinettes, objets cachés.",(16,90))
-            draw_text(screen,f"L’ogre apparaîtra deux cases derrière toi après {OGRE_SPAWN_STEPS} pas.",(16,120),ACCENT)
+            draw_panel("Labyrinthe — Entrée pour commencer")
+            draw_text(screen,"",(16,90))
+            draw_text(screen,f"Shrek apparaîtra deux cases derrière toi après {OGRE_SPAWN_STEPS} pas.",(16,120),ACCENT)
             draw_text(screen,"5 erreurs ou attrapé = Game Over. F = plein écran.",(16,150),ACCENT)
             draw_ogre(WIDTH-120,HEIGHT-20)
             if pygame.key.get_pressed()[pygame.K_RETURN]: self.gs.scene_index=1
@@ -133,8 +144,7 @@ class MazeScene:
         # Ogre
         self.ogre=[1,1]
         self.ogre_timer=0
-        self.ogre_speed=30  # plus rapide qu'avant (avance toutes les ~0.5s)
-        self.path_refresh=20
+        self.ogre_speed=20  # Shrek avance toutes les ~0.33s
         self.cached_path=[]
         self.ogre_active=False
         self.moves_before_ogre=0
@@ -150,15 +160,15 @@ class MazeScene:
         if self.grid[ny][nx]=="#": self.gs.fail(); return
         self.player=[nx,ny]; self.steps+=1
         self.moves_before_ogre+=1
-        # apparition de l’ogre après X pas
+        # apparition de Shrek après X pas
         if not self.ogre_active and self.moves_before_ogre>=OGRE_SPAWN_STEPS:
             self.ogre_active=True
-            # spawn deux cases derrière le joueur
             bx, by = x - dx*2, y - dy*2
             if 0 <= by < len(self.grid) and 0 <= bx < len(self.grid[0]) and self.grid[by][bx] != "#":
                 self.ogre = [bx, by]
             else:
-                self.ogre = self.player[:]
+                # Shrek spawn au coin (1,1) si derrière est bloqué
+                self.ogre = [1, 1]
         if self.grid[ny][nx]=="E":
             if self.gs.level<LEVELS: self.gs.level+=1; self.__init__(self.gs)
             else: self.gs.scene_index=2
@@ -181,8 +191,8 @@ class MazeScene:
         self.ogre_timer+=1
         if self.ogre_timer>=self.ogre_speed:
             self.ogre_timer=0
-            if random.randint(0,self.path_refresh)==0 or not self.cached_path:
-                self.cached_path=self.shortest_path(self.ogre,self.player)
+            # Shrek recalcul toujours son chemin → il bouge tout le temps
+            self.cached_path=self.shortest_path(self.ogre,self.player)
             if len(self.cached_path)>1:
                 self.ogre=self.cached_path[1]
                 self.cached_path=self.cached_path[1:]
@@ -213,15 +223,15 @@ class MazeScene:
             px,py=self.player
             pr=Rect(ox+px*self.cell+6,oy+py*self.cell+6,self.cell-12,self.cell-12)
             pygame.draw.rect(screen,WHITE,pr)
-            # ogre si actif
+            # Shrek si actif
             if self.ogre_active:
                 oxg,oyg=self.ogre
-                orc=Rect(ox+oxg*self.cell+6,oy+oyg*self.cell+6,self.cell-12,self.cell-12)
-                pygame.draw.rect(screen,RED,orc)
+                orc=Rect(ox+oxg*self.cell, oy+oyg*self.cell, self.cell, self.cell)
+                screen.blit(shrek_img, orc)
 
             draw_text(screen,f"Pas: {self.steps}/{self.step_limit}",(16,80))
             if not self.ogre_active:
-                draw_text(screen,f"(L’ogre n’est pas encore réveillé...)",(16,110),ACCENT)
+                draw_text(screen,"(Shrek n’est pas encore réveillé...)",(16,110),ACCENT)
             draw_errors(self.gs.errors)
 
             pygame.display.flip(); clock.tick(FPS)
@@ -315,7 +325,7 @@ class GameOverScene:
         while self.gs.scene_index==5:
             check_quit(); screen.fill(DARK); draw_panel("GAME OVER")
             draw_ogre(WIDTH//2,HEIGHT-10)
-            draw_text(screen,"L’ogre t’a attrapé... Entrée pour rejouer.",(16,100),RED,FONT_BIG)
+            draw_text(screen,"Shrek t’a attrapé... Entrée pour rejouer.",(16,100),YELLOW,FONT_BIG)
             if pygame.key.get_pressed()[pygame.K_RETURN]: main()
             pygame.display.flip(); clock.tick(FPS)
 
