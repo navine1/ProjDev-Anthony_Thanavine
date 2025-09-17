@@ -2,14 +2,13 @@
 import pygame, sys, random
 from pygame import Rect
 from collections import deque
-import time
 
 # ---------- Config ----------
 WIDTH, HEIGHT = 880, 560
 FPS = 60
 CELL = 28
 LEVELS = 3
-ERRORS_MAX = 5
+ERRORS_MAX = 3
 OGRE_SPAWN_STEPS = 4  # pas avant apparition de Shrek
 
 # Couleurs
@@ -80,7 +79,7 @@ def toggle_fullscreen():
     global screen, fullscreen
     fullscreen = not fullscreen
     if fullscreen:
-        screen = pygame.display.set_mode((0,0), pygame.FULLSCREEN)  # vrai plein écran
+        screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN | pygame.SCALED)
     else:
         screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
 
@@ -99,7 +98,7 @@ class GameState:
         self.level=1
     def fail(self):
         self.errors+=1
-        if self.errors>=ERRORS_MAX: self.scene_index=5
+        if self.errors>=ERRORS_MAX: self.scene_index=3
 
 # ---------- Génération labyrinthe ----------
 def generate_maze(cols, rows):
@@ -138,7 +137,7 @@ class IntroScene:
 
 class MazeScene:
     def __init__(self, gs):
-        self.gs=gs; self.cell=CELL; self.offset=(32,100)
+        self.gs=gs; self.cell=CELL
         size=11+2*(gs.level-1)
         self.grid=generate_maze(size,size)
         self.player=self.find_char("S"); self.steps=0; self.step_limit=300
@@ -149,6 +148,10 @@ class MazeScene:
         self.cached_path=[]
         self.ogre_active=False
         self.moves_before_ogre=0
+        # centrer le labyrinthe
+        grid_w = len(self.grid[0]) * self.cell
+        grid_h = len(self.grid) * self.cell
+        self.offset = ((WIDTH - grid_w) // 2, (HEIGHT - grid_h) // 2)
 
     def find_char(self,ch):
         for y,r in enumerate(self.grid):
@@ -310,13 +313,6 @@ class HiddenScene:
             if found==3: self.gs.scene_index=4
             pygame.display.flip(); clock.tick(FPS)
 
-    def check_cloche():
-        global last_cloche, cloche_interval
-        if time.time() - last_cloche > cloche_interval:
-            cloche_sound.play()
-            last_cloche = time.time()
-            cloche_interval = random.randint(10, 25)
-
 class VictoryScene:
     def __init__(self,gs): self.gs=gs
     def run(self):
@@ -328,29 +324,20 @@ class VictoryScene:
             pygame.display.flip(); clock.tick(FPS)
 
 class GameOverScene:
-    def __init__(self, gs):
-        self.gs = gs
-        self.creep_img = pygame.image.load("assets/characters/shrek_creep.png").convert_alpha()
-        self.creep_img = pygame.transform.smoothscale(self.creep_img, (CELL + 250, CELL + 350))
+    def __init__(self,gs): self.gs=gs
     def run(self):
-        while self.gs.scene_index == 5:
-            check_quit()
-            screen.fill(DARK)
-            draw_panel("GAME OVER")
-            draw_text(screen, "Shrek t’a attrapé... Entrée pour rejouer.", (16, 100), YELLOW, FONT_BIG)
-            screen.blit(self.creep_img, (WIDTH // 2 - (CELL + 40) // 2, HEIGHT // 2 - (CELL + 40) // 2))
-            if pygame.key.get_pressed()[pygame.K_RETURN]:
-                main()
-            pygame.display.flip()
-            clock.tick(FPS)
+        while self.gs.scene_index==5:
+            check_quit(); screen.fill(DARK); draw_panel("GAME OVER")
+            draw_ogre(WIDTH//2,HEIGHT-10)
+            draw_text(screen,"Shrek t’a attrapé... Entrée pour rejouer.",(16,100),YELLOW,FONT_BIG)
+            if pygame.key.get_pressed()[pygame.K_RETURN]: main()
+            pygame.display.flip(); clock.tick(FPS)
 
 # ---------- Main ----------
 def main():
     gs=GameState()
     scenes={0:IntroScene(gs),1:MazeScene(gs),2:RiddleScene(gs),3:HiddenScene(gs),4:VictoryScene(gs),5:GameOverScene(gs)}
     while True: scenes[gs.scene_index].run()
-    check_cloche()
-    scenes[gs.scene_index].run()
 
 if __name__=="__main__":
     main()
