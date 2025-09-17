@@ -2,6 +2,7 @@
 import pygame, sys, random
 from pygame import Rect
 from collections import deque
+import time
 
 # ---------- Config ----------
 WIDTH, HEIGHT = 880, 560
@@ -309,6 +310,13 @@ class HiddenScene:
             if found==3: self.gs.scene_index=4
             pygame.display.flip(); clock.tick(FPS)
 
+    def check_cloche():
+        global last_cloche, cloche_interval
+        if time.time() - last_cloche > cloche_interval:
+            cloche_sound.play()
+            last_cloche = time.time()
+            cloche_interval = random.randint(10, 25)
+
 class VictoryScene:
     def __init__(self,gs): self.gs=gs
     def run(self):
@@ -320,20 +328,29 @@ class VictoryScene:
             pygame.display.flip(); clock.tick(FPS)
 
 class GameOverScene:
-    def __init__(self,gs): self.gs=gs
+    def __init__(self, gs):
+        self.gs = gs
+        self.creep_img = pygame.image.load("assets/characters/shrek_creep.png").convert_alpha()
+        self.creep_img = pygame.transform.smoothscale(self.creep_img, (CELL + 250, CELL + 350))
     def run(self):
-        while self.gs.scene_index==5:
-            check_quit(); screen.fill(DARK); draw_panel("GAME OVER")
-            draw_ogre(WIDTH//2,HEIGHT-10)
-            draw_text(screen,"Shrek t’a attrapé... Entrée pour rejouer.",(16,100),YELLOW,FONT_BIG)
-            if pygame.key.get_pressed()[pygame.K_RETURN]: main()
-            pygame.display.flip(); clock.tick(FPS)
+        while self.gs.scene_index == 5:
+            check_quit()
+            screen.fill(DARK)
+            draw_panel("GAME OVER")
+            draw_text(screen, "Shrek t’a attrapé... Entrée pour rejouer.", (16, 100), YELLOW, FONT_BIG)
+            screen.blit(self.creep_img, (WIDTH // 2 - (CELL + 40) // 2, HEIGHT // 2 - (CELL + 40) // 2))
+            if pygame.key.get_pressed()[pygame.K_RETURN]:
+                main()
+            pygame.display.flip()
+            clock.tick(FPS)
 
 # ---------- Main ----------
 def main():
     gs=GameState()
     scenes={0:IntroScene(gs),1:MazeScene(gs),2:RiddleScene(gs),3:HiddenScene(gs),4:VictoryScene(gs),5:GameOverScene(gs)}
     while True: scenes[gs.scene_index].run()
+    check_cloche()
+    scenes[gs.scene_index].run()
 
 if __name__=="__main__":
     main()
