@@ -8,8 +8,8 @@ WIDTH, HEIGHT = 880, 560
 FPS = 60
 CELL = 22  # Réduit la taille des cases pour afficher de plus grands labyrinthes
 LEVELS = 3
-ERRORS_MAX = 5
-OGRE_SPAWN_STEPS = 4  # pas avant apparition de Shrek
+ERRORS_MAX = 6
+OGRE_SPAWN_STEPS = 5  # pas avant apparition de Shrek
 
 # Couleurs
 GREEN_BG = (18, 44, 28)
@@ -117,8 +117,11 @@ class GameState:
     def __init__(self):
         self.errors=0; self.scene_index=0
         self.level=1
+        self.flash_red = 0  # Durée du flash rouge en frames
+
     def fail(self):
         self.errors+=1
+        self.flash_red = 10  # 0,5s à 60 FPS
         if self.errors>=ERRORS_MAX: self.scene_index=3
 
 # ---------- Génération labyrinthe ----------
@@ -162,8 +165,13 @@ class IntroScene:
 class MazeScene:
     def __init__(self, gs):
         self.gs=gs; self.cell=CELL
-        # Taille du labyrinthe FIXÉE pour tous les niveaux pour un affichage optimal
-        size = 37  # Taille fixe pour que le labyrinthe soit toujours grand et bien visible
+        # Taille du labyrinthe selon le niveau pour difficulté progressive
+        if gs.level == 1:
+            size = 17  # Facile
+        elif gs.level == 2:
+            size = 27  # Moyen
+        else:
+            size = 37  # Difficile
         self.grid=generate_maze(size,size)
         self.player=self.find_char("S"); self.steps=0; self.step_limit=600 + 200 * (gs.level - 1)
         # Ogre
@@ -240,7 +248,15 @@ class MazeScene:
 
             self.update_ogre()
 
-            screen.fill(GREEN_BG); draw_panel(f"ÉPREUVE 1 : LABYRINTHE (Niveau {self.gs.level})")
+            screen.fill(GREEN_BG)
+            # Effet flash rouge si on vient de prendre un dégât
+            if hasattr(self.gs, "flash_red") and self.gs.flash_red > 0:
+                overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+                overlay.fill((255, 0, 0, 100))
+                screen.blit(overlay, (0, 0))
+                self.gs.flash_red -= 1
+
+            draw_panel(f"ÉPREUVE 1 : LABYRINTHE (Niveau {self.gs.level})")
             ox,oy=self.offset
             for y,row in enumerate(self.grid):
                 for x,ch in enumerate(row):
@@ -344,7 +360,7 @@ class VictoryScene:
     def run(self):
         while self.gs.scene_index==4:
             check_quit(); screen.fill(GREEN_BG); draw_panel("VICTOIRE !")
-            draw_text(screen,"Tu as échappé au marais.",(16,100),ACCENT,FONT_BIG)
+            draw_text(screen,"Tu as réussi a t'échapper des griffes de Shrek.",(16,100),ACCENT,FONT_BIG)
             draw_text(screen,"Entrée pour rejouer.",(16,140))
             if pygame.key.get_pressed()[pygame.K_RETURN]: main()
             pygame.display.flip(); clock.tick(FPS)

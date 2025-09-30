@@ -50,61 +50,61 @@ class Character(pygame.sprite.Sprite):
         self.rect = self.image.get_rect()
         self.found = False
 
-def show_menu():
-    arcade_path = os.path.join(BASE_DIR, "assets", "arcade.png")
-    if not os.path.exists(arcade_path):
-        raise FileNotFoundError(f"Image de menu introuvable : {arcade_path}")
-    arcade_img = pygame.image.load(arcade_path)
-    arcade_img = pygame.transform.smoothscale(arcade_img, (SCREEN_WIDTH, SCREEN_HEIGHT))
-
-    menu_font = pygame.font.SysFont("Helvetica", 80)
-    button_font = pygame.font.SysFont("Helvetica", 48)
-    play_button = pygame.Rect(SCREEN_WIDTH // 2 - 200, SCREEN_HEIGHT // 2 - 80, 400, 80)
-    quit_button = pygame.Rect(SCREEN_WIDTH // 2 - 200, SCREEN_HEIGHT // 2 + 20, 400, 80)
-
-    # Deux boutons côte à côte avec 4px d'espace
-    btn_width = (600 - 4) // 2
-    btn_height = 100
-    btn_y = SCREEN_HEIGHT // 2 - 200
-    btn1 = pygame.Rect(SCREEN_WIDTH // 2 - 300, btn_y, btn_width, btn_height)
-    btn2 = pygame.Rect(SCREEN_WIDTH // 2 - 300 + btn_width + 4, btn_y, btn_width, btn_height)
-
-    while True:
-        screen.blit(arcade_img, (0, 0))
-        pygame.draw.rect(screen, (0, 180, 0), play_button)
-        pygame.draw.rect(screen, (180, 0, 0), quit_button)
-        pygame.draw.rect(screen, (0, 0, 180), btn1)
-        pygame.draw.rect(screen, (0, 0, 180), btn2)
-
-        play_text = button_font.render("Lancer le jeu", True, (255, 255, 255))
-        quit_text = button_font.render("Quitter", True, (255, 255, 255))
-        btn1_text = button_font.render("Jeu 1", True, (255, 255, 23))
-        btn2_text = button_font.render("Jeu 2", True, (255, 255, 23))
-
-        screen.blit(play_text, (play_button.x + (play_button.width - play_text.get_width()) // 2,
-                                play_button.y + (play_button.height - play_text.get_height()) // 2))
-        screen.blit(quit_text, (quit_button.x + (quit_button.width - quit_text.get_width()) // 2,
-                                quit_button.y + (quit_button.height - quit_text.get_height()) // 2))
-        screen.blit(btn1_text, (btn1.x + (btn1.width - btn1_text.get_width()) // 2,
-                                btn1.y + (btn1.height - btn1_text.get_height()) // 2))
-        screen.blit(btn2_text, (btn2.x + (btn2.width - btn2_text.get_width()) // 2,
-                                btn2.y + (btn2.height - btn2_text.get_height()) // 2))
-
-        pygame.display.flip()
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                pygame.quit()
-                exit()
-            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                if play_button.collidepoint(event.pos):
-                    return
-                elif quit_button.collidepoint(event.pos):
-                    pygame.quit()
-                    exit()
-                elif btn1.collidepoint(event.pos):
-                    print("Jeu 1 sélectionné")
-                elif btn2.collidepoint(event.pos):
-                    print("Jeu 2 sélectionné")
+#def show_menu():
+#    arcade_path = os.path.join(BASE_DIR, "assets", "arcade.png")
+#    if not os.path.exists(arcade_path):
+#        raise FileNotFoundError(f"Image de menu introuvable : {arcade_path}")
+#    arcade_img = pygame.image.load(arcade_path)
+#    arcade_img = pygame.transform.smoothscale(arcade_img, (SCREEN_WIDTH, SCREEN_HEIGHT))
+#
+#    menu_font = pygame.font.SysFont("Helvetica", 80)
+#    button_font = pygame.font.SysFont("Helvetica", 48)
+#    play_button = pygame.Rect(SCREEN_WIDTH // 2 - 200, SCREEN_HEIGHT // 2 - 80, 400, 80)
+#    quit_button = pygame.Rect(SCREEN_WIDTH // 2 - 200, SCREEN_HEIGHT // 2 + 20, 400, 80)
+#
+#    # Deux boutons côte à côte avec 4px d'espace
+#    btn_width = (600 - 4) // 2
+#    btn_height = 100
+#    btn_y = SCREEN_HEIGHT // 2 - 200
+#    btn1 = pygame.Rect(SCREEN_WIDTH // 2 - 300, btn_y, btn_width, btn_height)
+#    btn2 = pygame.Rect(SCREEN_WIDTH // 2 - 300 + btn_width + 4, btn_y, btn_width, btn_height)
+#
+#    while True:
+#        screen.blit(arcade_img, (0, 0))
+#        pygame.draw.rect(screen, (0, 180, 0), play_button)
+#        pygame.draw.rect(screen, (180, 0, 0), quit_button)
+#        pygame.draw.rect(screen, (0, 0, 180), btn1)
+#        pygame.draw.rect(screen, (0, 0, 180), btn2)
+#
+#        play_text = button_font.render("Lancer le jeu", True, (255, 255, 255))
+#        quit_text = button_font.render("Quitter", True, (255, 255, 255))
+#        btn1_text = button_font.render("Jeu 1", True, (255, 255, 23))
+#        btn2_text = button_font.render("Jeu 2", True, (255, 255, 23))
+#
+#        screen.blit(play_text, (play_button.x + (play_button.width - play_text.get_width()) // 2,
+#                                play_button.y + (play_button.height - play_text.get_height()) // 2))
+#        screen.blit(quit_text, (quit_button.x + (quit_button.width - quit_text.get_width()) // 2,
+#                                quit_button.y + (quit_button.height - quit_text.get_height()) // 2))
+#        screen.blit(btn1_text, (btn1.x + (btn1.width - btn1_text.get_width()) // 2,
+#                                btn1.y + (btn1.height - btn1_text.get_height()) // 2))
+#        screen.blit(btn2_text, (btn2.x + (btn2.width - btn2_text.get_width()) // 2,
+#                                btn2.y + (btn2.height - btn2_text.get_height()) // 2))
+#
+#        pygame.display.flip()
+#        for event in pygame.event.get():
+#            if event.type == pygame.QUIT:
+#                pygame.quit()
+#                exit()
+#            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+#                if play_button.collidepoint(event.pos):
+#                    return
+#                elif quit_button.collidepoint(event.pos):
+#                    pygame.quit()
+#                    exit()
+#                elif btn1.collidepoint(event.pos):
+#                    print("Jeu 1 sélectionné")
+#                elif btn2.collidepoint(event.pos):
+#                    print("Jeu 2 sélectionné")
 
 def load_characters(folder, bg_rect):
     characters = []
@@ -193,7 +193,7 @@ def play_fail_sound():
         print(f"Son de défaite introuvable : {fail_path}")
 
 def main():
-    show_menu()
+#    show_menu()
     while True:
         play_theme_music()
         characters = load_characters(os.path.join("assets", "characters"), bg_rect)
