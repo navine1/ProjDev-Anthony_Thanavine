@@ -6,9 +6,9 @@ from collections import deque
 # ---------- Config ----------
 WIDTH, HEIGHT = 880, 560
 FPS = 60
-CELL = 28
+CELL = 22  # Réduit la taille des cases pour afficher de plus grands labyrinthes
 LEVELS = 3
-ERRORS_MAX = 3
+ERRORS_MAX = 5
 OGRE_SPAWN_STEPS = 4  # pas avant apparition de Shrek
 
 # Couleurs
@@ -23,6 +23,8 @@ PATH = (34, 85, 55)
 EXIT_COLOR = (120, 180, 120)
 
 pygame.init()
+info = pygame.display.Info()
+WIDTH, HEIGHT = info.current_w, info.current_h
 screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
 pygame.display.set_caption("Puzzle du marais")
 clock = pygame.time.Clock()
@@ -30,9 +32,39 @@ clock = pygame.time.Clock()
 FONT = pygame.font.SysFont("consolas", 22)
 FONT_BIG = pygame.font.SysFont("consolas", 32, bold=True)
 
+# ---------- Musique & Sons ----------
+pygame.mixer.init()
+# Musique de fond
+THEME_PATH = "assets/song/theme_horreur.mp3"
+FAIL_SOUND_PATH = "assets/song/Fail.mp3"
+CLOCHE_SOUND_PATH = "assets/cloche.mp3"
+
+def play_theme():
+    pygame.mixer.music.load(THEME_PATH)
+    pygame.mixer.music.play(-1)  # boucle infinie
+
+def stop_theme():
+    pygame.mixer.music.stop()
+
+def play_fail_sound():
+    fail_sound = pygame.mixer.Sound(FAIL_SOUND_PATH)
+    fail_sound.play()
+
 # ---------- Charger image Shrek ----------
 shrek_img = pygame.image.load("assets/tete_shrek.png").convert_alpha()
 shrek_img = pygame.transform.smoothscale(shrek_img, (CELL+10, CELL+10))  # Shrek plus grand que la case
+
+# Charger image Shrek creep
+# Toujours charger l'image à la taille de l'écran courant
+def get_shrek_creep_img():
+    win_w, win_h = screen.get_size()
+    try:
+        img = pygame.image.load("assets/characters/shrek_creep.png").convert_alpha()
+        return pygame.transform.smoothscale(img, (win_w, win_h))
+    except Exception as e:
+        # Retourne None si l'image ne peut pas être chargée
+        print(f"Erreur chargement shrek_creep.png : {e}")
+        return None
 
 # ---------- Utils ----------
 def draw_text(surf, text, pos, color=TEXT, font=FONT, center=False):
@@ -67,28 +99,17 @@ def draw_ogre(centerx, bottom):
     pygame.draw.circle(screen, YELLOW, (centerx+15, bottom-255), 6)
 
 def draw_errors(errs):
-    x = WIDTH - 200
-    draw_text(screen, f"Erreurs:", (x, 18), WHITE, FONT_BIG)
+    x = WIDTH - 240  # Décalage supplémentaire vers la gauche
+    draw_text(screen, f"Vie restante:", (x - 60, 18), WHITE, FONT_BIG)
     for i in range(ERRORS_MAX):
         c = (60,120,80) if i < ERRORS_MAX-errs else (90,40,40)
         pygame.draw.polygon(screen, c, [(x+100+i*16,20),(x+108+i*16,12),(x+118+i*16,20),(x+108+i*16,34)])
-
-# ---------- Plein écran ----------
-fullscreen = False
-def toggle_fullscreen():
-    global screen, fullscreen
-    fullscreen = not fullscreen
-    if fullscreen:
-        screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN | pygame.SCALED)
-    else:
-        screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
 
 def check_quit():
     for e in pygame.event.get():
         if e.type==pygame.QUIT: pygame.quit(); sys.exit(0)
         if e.type==pygame.KEYDOWN:
             if e.key==pygame.K_ESCAPE: pygame.quit(); sys.exit(0)
-            if e.key==pygame.K_f: toggle_fullscreen()
         pygame.event.post(e)
 
 # ---------- Etat ----------
@@ -102,10 +123,12 @@ class GameState:
 
 # ---------- Génération labyrinthe ----------
 def generate_maze(cols, rows):
+    # Génère un labyrinthe plus difficile en augmentant la densité et la taille
     grid=[["#" for _ in range(cols)] for _ in range(rows)]
     def in_bounds(x,y): return 0<=x<cols and 0<=y<rows
     dirs=[(2,0),(-2,0),(0,2),(0,-2)]
     start=(1,1); grid[start[1]][start[0]]="S"; stack=[start]
+    random.shuffle(dirs)  # Mélange initial pour plus de variété
     while stack:
         x,y=stack[-1]
         neigh=[]
@@ -113,7 +136,8 @@ def generate_maze(cols, rows):
             nx,ny=x+dx,y+dy
             if in_bounds(nx,ny) and grid[ny][nx]=="#": neigh.append((nx,ny))
         if neigh:
-            nx,ny=random.choice(neigh)
+            random.shuffle(neigh)  # Mélange pour complexifier le chemin
+            nx,ny=neigh[0]
             grid[ny][nx]="."
             grid[y+(ny-y)//2][x+(nx-x)//2]="."
             stack.append((nx,ny))
@@ -138,9 +162,10 @@ class IntroScene:
 class MazeScene:
     def __init__(self, gs):
         self.gs=gs; self.cell=CELL
-        size=11+2*(gs.level-1)
+        # Taille du labyrinthe FIXÉE pour tous les niveaux pour un affichage optimal
+        size = 37  # Taille fixe pour que le labyrinthe soit toujours grand et bien visible
         self.grid=generate_maze(size,size)
-        self.player=self.find_char("S"); self.steps=0; self.step_limit=300
+        self.player=self.find_char("S"); self.steps=0; self.step_limit=600 + 200 * (gs.level - 1)
         # Ogre
         self.ogre=[1,1]
         self.ogre_timer=0
@@ -207,10 +232,11 @@ class MazeScene:
             check_quit()
             for e in pygame.event.get():
                 if e.type==pygame.KEYDOWN:
-                    if e.key in (pygame.K_UP,pygame.K_z): self.try_move(0,-1)
-                    if e.key in (pygame.K_DOWN,pygame.K_s): self.try_move(0,1)
-                    if e.key in (pygame.K_LEFT,pygame.K_q): self.try_move(-1,0)
-                    if e.key in (pygame.K_RIGHT,pygame.K_d): self.try_move(1,0)
+                    # Ajout des touches w/a/s/d pour les déplacements
+                    if e.key in (pygame.K_UP, pygame.K_z, pygame.K_w): self.try_move(0,-1)
+                    if e.key in (pygame.K_DOWN, pygame.K_s): self.try_move(0,1)
+                    if e.key in (pygame.K_LEFT, pygame.K_q, pygame.K_a): self.try_move(-1,0)
+                    if e.key in (pygame.K_RIGHT, pygame.K_d): self.try_move(1,0)
 
             self.update_ogre()
 
@@ -326,15 +352,36 @@ class VictoryScene:
 class GameOverScene:
     def __init__(self,gs): self.gs=gs
     def run(self):
+        stop_theme()
+        fail_sound = pygame.mixer.Sound(FAIL_SOUND_PATH)
+        fail_sound.play()
+        duration = fail_sound.get_length()
+        start_time = pygame.time.get_ticks()
+        shrek_creep_img = get_shrek_creep_img()  # Toujours charger à la bonne taille
         while self.gs.scene_index==5:
-            check_quit(); screen.fill(DARK); draw_panel("GAME OVER")
-            draw_ogre(WIDTH//2,HEIGHT-10)
+            check_quit()
+            win_w, win_h = screen.get_size()
+            # Recharge l'image si la taille de la fenêtre a changé
+            if shrek_creep_img is not None and (shrek_creep_img.get_width() != win_w or shrek_creep_img.get_height() != win_h):
+                shrek_creep_img = get_shrek_creep_img()
+            screen.fill((0,0,0))
+            if shrek_creep_img is not None:
+                screen.blit(shrek_creep_img, (0, 0))
+            else:
+                # Affiche un message d'erreur si l'image n'est pas trouvée
+                draw_text(screen, "Erreur : shrek_creep.png introuvable", (win_w//2-200, win_h//2), (255,0,0), FONT_BIG)
+            draw_panel("GAME OVER")
             draw_text(screen,"Shrek t’a attrapé... Entrée pour rejouer.",(16,100),YELLOW,FONT_BIG)
-            if pygame.key.get_pressed()[pygame.K_RETURN]: main()
-            pygame.display.flip(); clock.tick(FPS)
+            pygame.display.flip()
+            clock.tick(FPS)
+            if pygame.time.get_ticks() - start_time > duration * 1000:
+                if pygame.key.get_pressed()[pygame.K_RETURN]:
+                    play_theme()
+                    main()
 
 # ---------- Main ----------
 def main():
+    play_theme()
     gs=GameState()
     scenes={0:IntroScene(gs),1:MazeScene(gs),2:RiddleScene(gs),3:HiddenScene(gs),4:VictoryScene(gs),5:GameOverScene(gs)}
     while True: scenes[gs.scene_index].run()
