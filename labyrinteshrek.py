@@ -284,10 +284,10 @@ class MazeScene:
 
 # ---------- Devinettes / Objets / Fin identiques ----------
 RIDDLES=[
- ("Je grandis sans être vivant, j’ai des poumons mais pas d’air, j’ai une bouche sans parler. Qui suis-je ?",["riviere","rivière"]),
- ("Plus je sèche, plus je deviens mouillée. Qui suis-je ?",["serviette"]),
- ("On me casse avant de m’utiliser. Qui suis-je ?",["oeuf","œuf"]),
- ("Je commence la nuit, je finis la matinée, je brille mais je ne chauffe pas. Qui suis-je ?",["lune"]),
+ ("Je grandis sans être vivant, j’ai des poumons mais pas d’air, j’ai une bouche sans parler. Qui suis-je ?",["riviere","rivière","Riviere","Rivière"]),
+ ("Plus je sèche, plus je deviens mouillée. Qui suis-je ?",["serviette","Serviette","Torchon","torchon"]),
+ ("On me casse avant de m’utiliser. Qui suis-je ?",["oeuf","œuf","Oeuf"]),
+ ("Je commence la nuit, je finis la matinée, je brille mais je ne chauffe pas. Qui suis-je ?",["lune","Lune"]),
 ]
 
 class RiddleScene:
