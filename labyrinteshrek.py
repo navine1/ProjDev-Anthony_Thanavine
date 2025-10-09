@@ -2,6 +2,7 @@
 import pygame, sys, random
 from pygame import Rect
 from collections import deque
+import os  # Pour vérifier l'existence des fichiers
 
 # ---------- Config ----------
 WIDTH, HEIGHT = 880, 560
@@ -84,8 +85,8 @@ def wrap_text(text, width, font):
     if line: lines.append(" ".join(line))
     return lines
 
-def draw_panel(title):
-    pygame.draw.rect(screen, (30, 70, 50), (0, 0, WIDTH, 64))
+def draw_panel(title, color=(30, 70, 50)):
+    pygame.draw.rect(screen, color, (0, 0, WIDTH, 64))
     pygame.draw.rect(screen, (40, 90, 60), (0, 64, WIDTH, 2))
     draw_text(screen, title, (16, 18), WHITE, FONT_BIG)
 
@@ -356,12 +357,30 @@ class HiddenScene:
             pygame.display.flip(); clock.tick(FPS)
 
 class VictoryScene:
-    def __init__(self,gs): self.gs=gs
+    def __init__(self,gs):
+        self.gs=gs
+        # Charge le fond horreur
+        self.bg_path = os.path.join("assets", "background.jpg")
+        self.bg_img = None
+        if os.path.exists(self.bg_path):
+            self.bg_img = pygame.image.load(self.bg_path)
+            win_w, win_h = screen.get_size()
+            self.bg_img = pygame.transform.smoothscale(self.bg_img, (win_w, win_h))
     def run(self):
         while self.gs.scene_index==4:
-            check_quit(); screen.fill(GREEN_BG); draw_panel("VICTOIRE !")
-            draw_text(screen,"Tu as réussi a t'échapper des griffes de Shrek.",(16,100),ACCENT,FONT_BIG)
-            draw_text(screen,"Entrée pour rejouer.",(16,140))
+            check_quit()
+            if self.bg_img:
+                screen.blit(self.bg_img, (0,0))
+            else:
+                screen.fill((30, 10, 10))  # fond sombre si image absente
+            # Overlay rouge transparent
+            overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+            overlay.fill((120,0,0,80))
+            screen.blit(overlay, (0,0))
+            # Texte horreur
+            draw_panel("VICTOIRE !", color=(180,0,0))
+            draw_text(screen,"Tu as survécu au marais maudit...",(16,100),(255,255,255),FONT_BIG)
+            draw_text(screen,"Appuie sur Entrée pour rejouer.",(16,140),(200,0,0))
             if pygame.key.get_pressed()[pygame.K_RETURN]: main()
             pygame.display.flip(); clock.tick(FPS)
 
