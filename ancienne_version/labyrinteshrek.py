@@ -36,8 +36,8 @@ FONT_BIG = pygame.font.SysFont("consolas", 32, bold=True)
 # ---------- Musique & Sons ----------
 pygame.mixer.init()
 # Musique de fond
-THEME_PATH = "assets/song/theme_horreur.mp3"
-FAIL_SOUND_PATH = "assets/song/Fail.mp3"
+THEME_PATH = "../assets/song/theme_horreur.mp3"
+FAIL_SOUND_PATH = "../assets/song/Fail.mp3"
 CLOCHE_SOUND_PATH = "assets/cloche.mp3"
 
 def play_theme():
@@ -52,7 +52,7 @@ def play_fail_sound():
     fail_sound.play()
 
 # ---------- Charger image Shrek ----------
-shrek_img = pygame.image.load("assets/tete_shrek.png").convert_alpha()
+shrek_img = pygame.image.load("../assets/tete_shrek.png").convert_alpha()
 shrek_img = pygame.transform.smoothscale(shrek_img, (CELL+10, CELL+10))  # Shrek plus grand que la case
 
 # Charger image Shrek creep
@@ -60,7 +60,7 @@ shrek_img = pygame.transform.smoothscale(shrek_img, (CELL+10, CELL+10))  # Shrek
 def get_shrek_creep_img():
     win_w, win_h = screen.get_size()
     try:
-        img = pygame.image.load("assets/characters/shrek_creep.png").convert_alpha()
+        img = pygame.image.load("../assets/characters/shrek_creep.png").convert_alpha()
         return pygame.transform.smoothscale(img, (win_w, win_h))
     except Exception as e:
         # Retourne None si l'image ne peut pas être chargée
@@ -360,7 +360,7 @@ class VictoryScene:
     def __init__(self,gs):
         self.gs=gs
         # Charge le fond horreur
-        self.bg_path = os.path.join("assets", "background.jpg")
+        self.bg_path = os.path.join("../assets", "background.jpg")
         self.bg_img = None
         if os.path.exists(self.bg_path):
             self.bg_img = pygame.image.load(self.bg_path)

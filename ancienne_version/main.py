@@ -196,7 +196,7 @@ def main():
 #    show_menu()
     while True:
         play_theme_music()
-        characters = load_characters(os.path.join("assets", "characters"), bg_rect)
+        characters = load_characters(os.path.join("../assets", "characters"), bg_rect)
         place_characters(characters, bg_rect)
         all_sprites = pygame.sprite.Group(characters)
 
@@ -268,7 +268,7 @@ def main():
 class VictoryScene:
     def __init__(self, gs):
         self.gs = gs
-        self.bg_path = os.path.join("assets", "background.jpg")
+        self.bg_path = os.path.join("../assets", "background.jpg")
         self.bg_img = None
         if os.path.exists(self.bg_path):
             self.bg_img = pygame.image.load(self.bg_path)

@@ -800,7 +800,6 @@ class HiddenScene:
     def __init__(self, gs):
         self.gs = gs;
         self.targets = [];
-        self.generate()
         self.bg = pygame.Surface((WIDTH, HEIGHT));
         self.draw_bg(self.bg)
         # Image de fond marais si disponible
@@ -811,6 +810,36 @@ class HiddenScene:
                 self.bg_img = pygame.image.load(img_path).convert()
         except Exception as e:
             self.bg_img = None
+
+        # Charger les images des objets (chauve-souris, crâne, patte de singe)
+        self.item_images = {}
+        self.item_images_fallback_size = (32, 32)
+        def load_item(name, filename):
+            try:
+                path = os.path.join("assets", filename)
+                if os.path.exists(path):
+                    img = pygame.image.load(path).convert_alpha()
+                    # Mise à l'échelle raisonnable
+                    img = pygame.transform.smoothscale(img, (48, 48))
+                    self.item_images[name] = img
+            except Exception:
+                pass
+
+        load_item("chauve_souris", "chauve_souris.png")
+        load_item("crane", "crane.png")
+        load_item("patte_singe", "patte_singe.png")
+        # Assombrir les éléments trop visibles (chauve-souris, crâne)
+        for name in ("chauve_souris", "crane"):
+            if name in self.item_images:
+                try:
+                    img = self.item_images[name].copy()
+                    # Multiplier les canaux RGB par ~0.55 via BLEND_RGBA_MULT (plus sombre)
+                    img.fill((140, 140, 140, 255), special_flags=pygame.BLEND_RGBA_MULT)
+                    self.item_images[name] = img
+                except Exception:
+                    pass
+        # Générer les cibles après chargement des images pour connaître les tailles
+        self.generate()
 
         # Effets d'horreur pour les marais
         self.horror_particles = []
@@ -842,10 +871,21 @@ class HiddenScene:
             })
 
     def generate(self):
-        self.targets = [
-            [Rect(random.randint(200, 400), random.randint(200, 400), 20, 20), "amulette", False],
-            [Rect(random.randint(400, 600), random.randint(150, 350), 16, 28), "lanterne", False],
-            [Rect(random.randint(250, 500), random.randint(250, 450), 28, 8), "clé", False]]
+        # Noms des nouveaux objets
+        names = ["chauve_souris", "crane", "patte_singe"]
+        self.targets = []
+        for i, name in enumerate(names):
+            # Taille selon image chargée
+            if hasattr(self, "item_images") and name in getattr(self, "item_images", {}):
+                w, h = self.item_images[name].get_size()
+            else:
+                w, h = self.item_images_fallback_size
+            # Spawn aléatoire dans tout l'écran mais en laissant une marge UI en haut
+            margin = 16
+            top_margin = 96  # éviter de se superposer au panneau du haut
+            x = random.randint(margin, max(margin, WIDTH - margin - w))
+            y = random.randint(top_margin, max(top_margin, HEIGHT - margin - h))
+            self.targets.append([Rect(x, y, w, h), name, False])
 
     def draw_bg(self, surf):
         # Fond sombre et lugubre pour les marais
@@ -865,18 +905,16 @@ class HiddenScene:
     def draw_targets(self):
         for r, name, found in self.targets:
             if not found:
-                if name == "amulette":
-                    # Amulette avec effet de lueur sinistre
-                    pygame.draw.circle(screen, (200, 100, 100), r.center, 10)
-                    pygame.draw.circle(screen, (255, 150, 150), r.center, 6)
-                elif name == "lanterne":
-                    # Lanterne avec lumière rouge
+                img = self.item_images.get(name)
+                if img is not None:
+                    # Assure cohérence de la taille du rect avec l'image
+                    if r.width != img.get_width() or r.height != img.get_height():
+                        r.width, r.height = img.get_width(), img.get_height()
+                    screen.blit(img, r.topleft)
+                else:
+                    # Fallback si image manquante
                     pygame.draw.rect(screen, (180, 80, 80), r)
                     pygame.draw.rect(screen, (220, 120, 120), r.inflate(-2, -2))
-                elif name == "clé":
-                    # Clé avec effet métallique sombre
-                    pygame.draw.rect(screen, (120, 120, 140), r)
-                    pygame.draw.rect(screen, (160, 160, 180), r.inflate(-2, -2))
 
     def handle_click(self, pos):
         hit = False
