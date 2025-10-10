@@ -10,7 +10,7 @@ FPS = 60
 CELL = 22  # Réduit la taille des cases pour afficher de plus grands labyrinthes
 LEVELS = 3
 ERRORS_MAX = 7
-OGRE_SPAWN_STEPS = 5  # pas avant apparition de Shrek
+OGRE_SPAWN_STEPS = 4  # pas avant apparition de Shrek
 
 # Couleurs
 GREEN_BG = (18, 44, 28)
@@ -401,7 +401,8 @@ class MazeScene:
         # Ogre
         self.ogre = [1, 1]
         self.ogre_timer = 0
-        self.ogre_speed = 20  # Shrek avance toutes les ~0.33s
+#        self.ogre_speed = 16  # Shrek avance toutes les ~0.33s (vitesse)
+        self.ogre_speed = 16 if gs.level == 1 else 15 if gs.level == 2 else 12.5  # Vitesse de Shrek selon le niveau
         self.cached_path = []
         self.ogre_active = False
         self.moves_before_ogre = 0
