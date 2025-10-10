@@ -9,7 +9,7 @@ WIDTH, HEIGHT = 880, 560
 FPS = 60
 CELL = 22  # Réduit la taille des cases pour afficher de plus grands labyrinthes
 LEVELS = 3
-ERRORS_MAX = 6
+ERRORS_MAX = 7
 OGRE_SPAWN_STEPS = 5  # pas avant apparition de Shrek
 
 # Couleurs
@@ -97,14 +97,14 @@ def wrap_text(text, width, font):
     return lines
 
 
-def draw_panel(title):
-    pygame.draw.rect(screen, (30, 70, 50), (0, 0, WIDTH, 64))
+def draw_panel(title, color=(30, 70, 50)):
+    pygame.draw.rect(screen, color, (0, 0, WIDTH, 64))
     pygame.draw.rect(screen, (40, 90, 60), (0, 64, WIDTH, 2))
     draw_text(screen, title, (16, 18), WHITE, FONT_BIG)
 
 
 def draw_ogre(centerx, bottom):
-    body = (30, 80, 50)
+    body = (70, 50, 50)
     pygame.draw.ellipse(screen, body, Rect(centerx - 70, bottom - 220, 140, 180))
     pygame.draw.circle(screen, body, (centerx, bottom - 250), 48)
     pygame.draw.polygon(screen, body,
@@ -116,12 +116,24 @@ def draw_ogre(centerx, bottom):
 
 
 def draw_errors(errs):
-    x = WIDTH - 240  # Décalage supplémentaire vers la gauche
-    draw_text(screen, f"Vie restante:", (x - 60, 18), WHITE, FONT_BIG)
+    # Aligne à droite, calcule la position du bloc (libellé + icônes) pour éviter tout chevauchement
+    label = "Vie restante:"
+    label_w, _ = FONT_BIG.size(label)
+    icon_w = 18
+    gap = 16
+    total_w = label_w + gap + ERRORS_MAX * icon_w
+    margin_right = 24
+    base_y = 18
+    start_x = WIDTH - margin_right - total_w
+    draw_text(screen, label, (start_x, base_y), WHITE, FONT_BIG)
+    icons_x = start_x + label_w + gap
+    # Couleurs adaptées au thème horreur
+    alive_color = (180, 50, 60)
+    lost_color = (60, 20, 20)
     for i in range(ERRORS_MAX):
-        c = (60, 120, 80) if i < ERRORS_MAX - errs else (90, 40, 40)
-        pygame.draw.polygon(screen, c, [(x + 100 + i * 16, 20), (x + 108 + i * 16, 12), (x + 118 + i * 16, 20),
-                                        (x + 108 + i * 16, 34)])
+        c = alive_color if i < ERRORS_MAX - errs else lost_color
+        xi = icons_x + i * icon_w
+        pygame.draw.polygon(screen, c, [(xi, 20), (xi + 8, 12), (xi + 18, 20), (xi + 8, 34)])
 
 
 def check_quit():
@@ -139,6 +151,7 @@ class GameState:
         self.scene_index = 0
         self.level = 1
         self.flash_red = 0  # Durée du flash rouge en frames
+        self.reload_scene = False  # Demande de recharger la même scène (ex: labyrinthe niveau suivant)
 
     def fail(self):
         self.errors += 1
@@ -312,10 +325,9 @@ class IntroScene:
             # Instructions dans des boîtes sombres
             instructions = [
                 f"• Shrek apparaîtra {OGRE_SPAWN_STEPS} pas après ton premier mouvement",
-                "• Évite les murs et trouve la sortie verte",
+                "• Évite les murs et trouve la sortie rouge",
                 "• 5 erreurs ou être attrapé = MORT",
-                "• Utilise les flèches ou WASD pour te déplacer",
-                "• Appuie sur F pour le plein écran"
+                "• Utilise les flèches directionnelles ou WASD pour te déplacer",
             ]
 
             y_offset = 220
@@ -327,9 +339,15 @@ class IntroScene:
                 pygame.draw.rect(screen, (80, 30, 30), box_rect, 2, border_radius=8)
                 draw_text(screen, instruction, (90, y_offset + i * 35 + 5), (220, 150, 150), FONT)
 
-            # Bouton de démarrage avec effet de pulsation rouge
+            # Bouton de démarrage avec effet de pulsation rouge (dimension dynamique)
             start_y = HEIGHT - 150
-            start_rect = pygame.Rect(WIDTH // 2 - 150, start_y, 300, 60)
+            label = "ENTRÉE POUR ENTRER EN ENFER"
+            text_w, text_h = FONT_BIG.size(label)
+            pad_x, pad_y = 40, 16
+            start_rect = pygame.Rect(WIDTH // 2 - (text_w // 2) - pad_x,
+                                     start_y,
+                                     text_w + 2 * pad_x,
+                                     text_h + 2 * pad_y)
 
             # Effet de pulsation rouge
             pulse_effect = int(30 * abs(pygame.time.get_ticks() % 3000 - 1500) / 1500)
@@ -341,7 +359,7 @@ class IntroScene:
             # Texte du bouton avec effet de sang
             button_text_color = (min(255, 200 + pulse_effect), max(100, 150 - pulse_effect),
                                  max(100, 150 - pulse_effect))
-            draw_text(screen, "ENTRÉE POUR ENTRER DANS L'ENFER", (WIDTH // 2, start_y + 30), button_text_color,
+            draw_text(screen, label, (WIDTH // 2, start_rect.centery - text_h // 2 + 4), button_text_color,
                       FONT_BIG, center=True)
 
             # Ogre décoratif en arrière-plan avec effet de rougeoiement
@@ -355,11 +373,10 @@ class IntroScene:
                 pygame.draw.circle(glow_surface, (100 - ogre_glow, 0, 0, 30), (glow_radius, glow_radius), glow_radius)
                 screen.blit(glow_surface, (WIDTH - 150 - glow_radius, HEIGHT - 50 - glow_radius))
 
-            # Barre de vie stylisée
-            draw_errors(self.gs.errors)
-
-            if pygame.key.get_pressed()[pygame.K_RETURN]:
-                self.gs.scene_index = 1
+            # Démarrer le jeu seulement sur un nouvel appui (évite le saut auto depuis une autre scène)
+            for e in pygame.event.get():
+                if e.type == pygame.KEYDOWN and e.key == pygame.K_RETURN:
+                    self.gs.scene_index = 1
 
             pygame.display.flip()
             clock.tick(FPS)
@@ -369,6 +386,7 @@ class MazeScene:
     def __init__(self, gs):
         self.gs = gs;
         self.cell = CELL
+        self.done = False
         # Taille du labyrinthe selon le niveau pour difficulté progressive
         if gs.level == 1:
             size = 17  # Facile
@@ -444,9 +462,16 @@ class MazeScene:
             else:
                 # Shrek spawn au coin (1,1) si derrière est bloqué
                 self.ogre = [1, 1]
-        if self.grid[ny][nx] == "E":
+        # MazeScene : transition
+        if self.gs.errors >= ERRORS_MAX:
+            self.gs.scene_index = 3  # Marais
+        elif self.grid[self.player[1]][self.player[0]] == "E":
+            # Pas de délai: transition immédiate
             if self.gs.level < LEVELS:
-                self.gs.level += 1; self.__init__(self.gs)
+                self.gs.level += 1
+                # Demande de recharger MazeScene au prochain tick
+                self.gs.reload_scene = True
+                self.done = True
             else:
                 self.gs.scene_index = 2
         elif self.steps > self.step_limit:
@@ -489,6 +514,12 @@ class MazeScene:
 
         while self.gs.scene_index == 1:
             check_quit()
+            if self.gs.reload_scene or self.done or self.gs.scene_index != 1:
+                return
+            # Initialisation de shrek_dist pour éviter l'erreur
+            shrek_dist = 999
+            if self.ogre_active:
+                shrek_dist = abs(self.player[0] - self.ogre[0]) + abs(self.player[1] - self.ogre[1])
             for e in pygame.event.get():
                 if e.type == pygame.KEYDOWN:
                     # Ajout des touches w/a/s/d pour les déplacements
@@ -496,6 +527,13 @@ class MazeScene:
                     if e.key in (pygame.K_DOWN, pygame.K_s): self.try_move(0, 1)
                     if e.key in (pygame.K_LEFT, pygame.K_q, pygame.K_a): self.try_move(-1, 0)
                     if e.key in (pygame.K_RIGHT, pygame.K_d): self.try_move(1, 0)
+                elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
+                    # Bouton passer le labyrinthe (debug)
+                    pass_btn = pygame.Rect(WIDTH - 220, HEIGHT - 80, 200, 60)
+                    if pass_btn.collidepoint(e.pos):
+                        self.gs.level = LEVELS
+                        self.gs.scene_index = 2
+                        return
 
             self.update_ogre()
 
@@ -620,26 +658,21 @@ class MazeScene:
             if self.ogre_active:
                 oxg, oyg = self.ogre
                 orc = Rect(ox + oxg * self.cell, oy + oyg * self.cell, self.cell, self.cell)
-
-                # Effet de halo rouge autour de Shrek (plus intense)
-                for i in range(4):
-                    halo_radius = 20 + i * 8
+                shrek_dist = abs(self.player[0] - oxg) + abs(self.player[1] - oyg)
+                # Effet spécial si Shrek est à 4 cases ou moins
+                if shrek_dist <= 3:
+                    scale = self.cell + 20 + random.randint(-4, 4)
+                    shrek_img_effrayant = pygame.transform.smoothscale(shrek_img, (scale, scale))
+                    shake_x = random.randint(-4, 4)
+                    shake_y = random.randint(-4, 4)
+                    halo_radius = scale // 2 + 18
                     halo_surface = pygame.Surface((halo_radius * 2, halo_radius * 2), pygame.SRCALPHA)
-                    pygame.draw.circle(halo_surface, (120 - i * 25, 0, 0, 50 - i * 10),
-                                       (halo_radius, halo_radius), halo_radius)
-                    screen.blit(halo_surface, (ox + oxg * self.cell - halo_radius + self.cell // 2,
-                                               oy + oyg * self.cell - halo_radius + self.cell // 2))
-
-                # Effet de pulsation sur Shrek
-                pulse = int(10 * abs(pygame.time.get_ticks() % 800 - 400) / 400)
-                shrek_glow = pygame.Surface((self.cell + pulse, self.cell + pulse), pygame.SRCALPHA)
-                pygame.draw.circle(shrek_glow, (150 + pulse, 50 + pulse // 2, 50 + pulse // 2, 40),
-                                   (self.cell // 2 + pulse // 2, self.cell // 2 + pulse // 2),
-                                   self.cell // 2 + pulse // 2)
-                screen.blit(shrek_glow, (ox + oxg * self.cell - pulse // 2, oy + oyg * self.cell - pulse // 2))
-
-                screen.blit(shrek_img, orc)
-
+                    pygame.draw.circle(halo_surface, (255, 0, 0, 90), (halo_radius, halo_radius), halo_radius)
+                    screen.blit(halo_surface, (orc.centerx - halo_radius + shake_x, orc.centery - halo_radius + shake_y))
+                    screen.blit(shrek_img_effrayant, (orc.centerx - scale // 2 + shake_x, orc.centery - scale // 2 + shake_y))
+                else:
+                    # Affichage normal sans vibration
+                    screen.blit(shrek_img, orc)
             # Informations avec thème d'horreur
             draw_text(screen, f"Pas: {self.steps}/{self.step_limit}", (16, 80), (220, 150, 150))
             if not self.ogre_active:
@@ -647,7 +680,31 @@ class MazeScene:
             else:
                 draw_text(screen, "(IL TE CHASSE ! FUIS !)", (16, 110), (255, 50, 50))
 
+            # Dessin du bouton "Passer le labyrinthe" (test)
+            pass_btn = pygame.Rect(WIDTH - 220, HEIGHT - 80, 200, 60)
+            pygame.draw.rect(screen, (80, 20, 20), pass_btn, border_radius=10)
+            pygame.draw.rect(screen, (200, 80, 80), pass_btn, 3, border_radius=10)
+            draw_text(screen, "Passer le labyrinthe", (pass_btn.x + 100, pass_btn.y + 30), (255, 220, 220), FONT, center=True)
+
+            # Afficher la vie uniquement dans les scènes de jeu
+            # Afficher la vie uniquement dans les scènes de jeu
+            # Afficher la vie uniquement dans les scènes de jeu
+            # (Pas d'affichage dans IntroScene, VictoryScene, VictoryHorrorScene)
+            # Ici: HiddenScene est un mini-jeu donc on l'affiche
             draw_errors(self.gs.errors)
+
+            # Gestion du son stress.mp3 selon la distance de Shrek
+            stress_path = os.path.join("assets", "song", "stress.mp3")
+            if shrek_dist <= 4:
+                if not hasattr(self, "stress_channel") or not self.stress_channel or not self.stress_channel.get_busy():
+                    try:
+                        stress_sound = pygame.mixer.Sound(stress_path)
+                        self.stress_channel = stress_sound.play(-1)
+                    except Exception as e:
+                        self.stress_channel = None
+            else:
+                if hasattr(self, "stress_channel") and self.stress_channel and self.stress_channel.get_busy():
+                    self.stress_channel.stop()
 
             pygame.display.flip();
             clock.tick(FPS)
@@ -655,11 +712,16 @@ class MazeScene:
 
 # ---------- Devinettes / Objets / Fin identiques ----------
 RIDDLES = [
-    ("Je grandis sans être vivant, j'ai des poumons mais pas d'air, j'ai une bouche sans parler. Qui suis-je ?",
-     ["riviere", "rivière", "Riviere", "Rivière"]),
     ("Plus je sèche, plus je deviens mouillée. Qui suis-je ?", ["serviette", "Serviette", "Torchon", "torchon"]),
-    ("On me casse avant de m'utiliser. Qui suis-je ?", ["oeuf", "œuf", "Oeuf"]),
+    ("On me casse avant de m'utiliser et je sors d'une paire de fesses. Qui suis-je ?", ["oeuf", "œuf", "Oeuf"]),
     ("Je commence la nuit, je finis la matinée, je brille mais je ne chauffe pas. Qui suis-je ?", ["lune", "Lune"]),
+    ("Je suis toujours devant toi mais tu ne peux jamais m'atteindre. Qui suis-je ?", ["horizon", "Horizon"]),
+    ("Je suis plein de trous mais je retiens l'eau. Qui suis-je ?", ["eponge", "éponge", "Eponge", "Éponge"]),
+    ("Je suis là le jour, je disparais la nuit, je suis chaud mais je ne brûle pas. Qui suis-je ?", ["soleil", "Soleil"]),
+    ("Je suis léger comme une plume, mais même le plus fort ne peut me tenir plus de quelques minutes. Qui suis-je ?", ["souffle", "Souffle"]),
+    ("Je suis invisible, je peux remplir une pièce ou la vider, je peux être chaud ou froid. Qui suis-je ?", ["air", "Air"]),
+    ("Je suis blanc, parfois noir si je suis impur, je tombe du ciel mais ne fait pas de bruit. Qui suis-je ?", ["neige", "Neige"]),
+    ("Je suis une ombre qui suit partout, mais je disparais dans le noir. Qui suis-je ?", ["ombre", "Ombre"]),
 ]
 
 
@@ -681,7 +743,7 @@ class RiddleScene:
         if self.input.strip().lower() in ans:
             self.current += 1;
             self.input = ""
-            if self.current >= len(self.order): self.gs.scene_index = 3
+            if self.current >= len(self.order): self.gs.scene_index = 6  # Nouvelle victoire horreur
         else:
             self.gs.fail(); self.input = ""
 
@@ -690,15 +752,25 @@ class RiddleScene:
             check_quit()
             for e in pygame.event.get():
                 if e.type == pygame.KEYDOWN: self.handle_char(e)
-            screen.fill(GREEN_BG);
-            draw_panel("ÉPREUVE 2 : DEVINETTES")
-            q, _ = self.order[self.current];
-            y = 100
-            for line in wrap_text(q, WIDTH - 32, FONT_BIG): draw_text(screen, line, (16, y), WHITE, FONT_BIG); y += 36
-            pygame.draw.rect(screen, (24, 60, 40), Rect(16, y + 8, WIDTH - 32, 44), border_radius=8)
-            draw_text(screen, self.input or "Réponse...", (24, y + 16), WHITE)
-            draw_errors(self.gs.errors);
-            pygame.display.flip();
+            # --- Thème horreur ---
+            try:
+                bg_img = pygame.image.load(os.path.join("assets", "background.jpg")).convert()
+                bg_img = pygame.transform.smoothscale(bg_img, (WIDTH, HEIGHT))
+                screen.blit(bg_img, (0, 0))
+            except:
+                screen.fill((30, 10, 10))  # fond sombre si image manquante
+            draw_panel("ÉPREUVE 2 : DEVINETTES", color=(60, 20, 20))
+            if self.current < len(self.order):
+                q, _ = self.order[self.current]
+                y = 100
+                for line in wrap_text(q, WIDTH - 32, FONT_BIG):
+                    draw_text(screen, line, (16, y), (220, 220, 220), FONT_BIG)
+                    y += 36
+                pygame.draw.rect(screen, (60, 20, 20), Rect(16, y + 8, WIDTH - 32, 44), border_radius=8)
+                draw_text(screen, self.input or "Réponse...", (24, y + 16), (220, 220, 220))
+            # sinon, la transition est gérée dans validate() vers la scène 6
+            draw_errors(self.gs.errors)
+            pygame.display.flip()
             clock.tick(FPS)
 
 
@@ -842,7 +914,8 @@ class HiddenScene:
             found = sum(1 for _, _, f in self.targets if f)
             draw_text(screen, f"Objets maudits trouvés: {found}/3", (16, 80), (200, 100, 100))
             draw_errors(self.gs.errors)
-            if found == 3: self.gs.scene_index = 4
+            if found == 3:
+                self.gs.scene_index = 4  # Page victoire objets maudits
             pygame.display.flip();
             clock.tick(FPS)
 
@@ -920,20 +993,33 @@ class VictoryScene:
                 alpha = int(particle['alpha'] * (particle['life'] / 250))
                 pygame.draw.circle(screen, (alpha // 2, alpha // 4, alpha // 6),
                                    (int(particle['x']), int(particle['y'])), int(particle['size']))
-            # Panneau fissuré
-            panel_rect = pygame.Rect(80, 80, WIDTH - 160, 220)
+            # Contenu du panneau et dimensionnement dynamique
+            title_y = 120
+            line1_y = 170
+            line2_y = 210
+            line3_y = 260
+            # calcul du bas du contenu
+            bottom_y = line3_y + FONT.get_height()
+            padding_bottom = 28
+            panel_rect = pygame.Rect(80, 80, WIDTH - 160, (bottom_y + padding_bottom) - 80)
+            # Dessin du panneau
             pygame.draw.rect(screen, (30, 10, 10), panel_rect, border_radius=15)
             pygame.draw.rect(screen, (120, 40, 40), panel_rect, 4, border_radius=15)
             for i in range(4):
                 crack_x = 80 + random.randint(0, WIDTH - 160)
-                pygame.draw.line(screen, (60, 20, 20),
+                pygame.draw.line(screen, (60, 10, 10),
                                  (crack_x, 80), (crack_x + random.randint(-20, 20), HEIGHT - 100), 2)
-            # Texte sanglant
-            draw_text(screen, "VICTOIRE MAUDITE !", (WIDTH // 2, 120), (255, 60, 60), FONT_BIG, center=True)
-            draw_text(screen, "Tu as trouvé tous les objets maudits du marais.", (WIDTH // 2, 170), (220, 120, 120), FONT_BIG, center=True)
-            draw_text(screen, "Mais le marais te hantera à jamais...", (WIDTH // 2, 210), (180, 80, 80), FONT, center=True)
-            draw_text(screen, "Entrée pour rejouer.", (WIDTH // 2, 260), (255, 180, 180), FONT, center=True)
-            if pygame.key.get_pressed()[pygame.K_RETURN]: main()
+            # Titre avec effet de sang
+            draw_text(screen, "VICTOIRE MAUDITE !", (WIDTH // 2, title_y), (255, 60, 60), FONT_BIG, center=True)
+            draw_text(screen, "Tu as trouvé tous les objets maudits du marais.", (WIDTH // 2, line1_y), (220, 120, 120), FONT_BIG, center=True)
+            draw_text(screen, "Mais le marais te hantera à jamais...", (WIDTH // 2, line2_y), (180, 80, 80), FONT, center=True)
+            draw_text(screen, "Entrée pour rejouer.", (WIDTH // 2, line3_y), (255, 180, 180), FONT, center=True)
+            if pygame.key.get_pressed()[pygame.K_RETURN]:
+                # Réinitialise l'état et relance le labyrinthe sans relancer tout le script
+                self.gs.errors = 0
+                self.gs.level = 1
+                self.gs.flash_red = 0
+                self.gs.scene_index = 1
             pygame.display.flip()
             clock.tick(FPS)
 
@@ -1092,7 +1178,13 @@ class GameOverScene:
             draw_text(screen, "TON ÂME LUI APPARTIENT MAINTENANT", (win_w // 2, 150), (150, 50, 50), FONT, center=True)
 
             # Bouton de redémarrage avec effet de pulsation
-            restart_rect = pygame.Rect(win_w // 2 - 200, win_h - 120, 400, 80)
+            label = "ENTRÉE POUR RENAÎTRE DANS L'ENFER"
+            text_w, text_h = FONT_BIG.size(label)
+            pad_x, pad_y = 40, 24
+            restart_rect = pygame.Rect(win_w // 2 - (text_w // 2) - pad_x,
+                                       win_h - 120,
+                                       text_w + 2 * pad_x,
+                                       text_h + 2 * pad_y)
             pulse_effect = int(40 * abs(pygame.time.get_ticks() % 2000 - 1000) / 1000)
             button_color = (min(255, 60 + pulse_effect), max(0, 20 - pulse_effect // 2), max(0, 20 - pulse_effect // 2))
 
@@ -1102,7 +1194,7 @@ class GameOverScene:
             # Texte du bouton
             button_text_color = (min(255, 200 + pulse_effect), max(100, 150 - pulse_effect),
                                  max(100, 150 - pulse_effect))
-            draw_text(screen, "ENTRÉE POUR RENAÎTRE DANS L'ENFER", (win_w // 2, win_h - 80), button_text_color,
+            draw_text(screen, label, (win_w // 2, restart_rect.centery - text_h // 2 + 6), button_text_color,
                       FONT_BIG, center=True)
 
             # Statistiques de la mort
@@ -1121,13 +1213,129 @@ class GameOverScene:
                     main()
 
 
+class VictoryHorrorScene:
+    def __init__(self, gs):
+        self.gs = gs
+        self.blood_drips = []
+        self.horror_particles = []
+        self.red_overlay_alpha = 0
+        self.overlay_dir = 1
+        for i in range(8):
+            self.blood_drips.append({
+                'x': random.randint(0, WIDTH),
+                'y': random.randint(-100, 0),
+                'speed': random.uniform(1, 2),
+                'size': random.uniform(3, 8),
+                'alpha': random.randint(120, 200)
+            })
+        for i in range(20):
+            self.horror_particles.append({
+                'x': random.randint(0, WIDTH),
+                'y': random.randint(0, HEIGHT),
+                'speed_x': random.uniform(-0.5, 0.5),
+                'speed_y': random.uniform(-0.3, -0.1),
+                'size': random.uniform(3, 8),
+                'alpha': random.randint(50, 120),
+                'life': random.uniform(100, 250)
+            })
+
+    def run(self):
+        while self.gs.scene_index == 6:
+            check_quit()
+            for e in pygame.event.get():
+                if e.type == pygame.KEYDOWN:
+                    if e.key == pygame.K_RETURN:
+                        # Retour à l'accueil (réinitialise l'état de jeu minimalement)
+                        self.gs.errors = 0
+                        self.gs.level = 1
+                        self.gs.flash_red = 0
+                        self.gs.scene_index = 0
+                    elif e.key == pygame.K_q:
+                        pygame.quit(); sys.exit(0)
+            screen.fill((20, 10, 10))
+            self.red_overlay_alpha += self.overlay_dir * 2
+            if self.red_overlay_alpha > 40:
+                self.overlay_dir = -1
+            elif self.red_overlay_alpha < 0:
+                self.overlay_dir = 1
+            if int(self.red_overlay_alpha) > 0:
+                red_overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+                red_overlay.fill((120, 0, 0, int(self.red_overlay_alpha)))
+                screen.blit(red_overlay, (0, 0))
+            for drip in self.blood_drips:
+                drip['y'] += drip['speed']
+                if drip['y'] > HEIGHT:
+                    drip['y'] = random.randint(-100, -10)
+                    drip['x'] = random.randint(0, WIDTH)
+                pygame.draw.circle(screen, (drip['alpha'], 0, 0), (int(drip['x']), int(drip['y'])), int(drip['size']))
+                pygame.draw.line(screen, (drip['alpha'] // 2, 0, 0),
+                                 (int(drip['x']), int(drip['y'])),
+                                 (int(drip['x']), int(drip['y'] - drip['size'] * 3)), 2)
+            for particle in self.horror_particles:
+                particle['x'] += particle['speed_x']
+                particle['y'] += particle['speed_y']
+                particle['life'] -= 1
+                if particle['life'] <= 0 or particle['y'] < -10:
+                    particle['x'] = random.randint(0, WIDTH)
+                    particle['y'] = HEIGHT + 10
+                    particle['life'] = random.uniform(100, 250)
+                alpha = int(particle['alpha'] * (particle['life'] / 250))
+                pygame.draw.circle(screen, (alpha // 2, alpha // 4, alpha // 6),
+                                   (int(particle['x']), int(particle['y'])), int(particle['size']))
+            # Dimensionnement dynamique du panneau pour éviter le dépassement
+            title_y = 120
+            subtitle_y = 170
+            hint1_y = 210
+            hint2_y = 260
+            bottom_y = hint2_y + FONT.get_height()
+            padding_bottom = 28
+            panel_rect = pygame.Rect(80, 80, WIDTH - 160, (bottom_y + padding_bottom) - 80)
+            pygame.draw.rect(screen, (30, 10, 10), panel_rect, border_radius=15)
+            pygame.draw.rect(screen, (120, 40, 40), panel_rect, 4, border_radius=15)
+            for i in range(4):
+                crack_x = 80 + random.randint(0, WIDTH - 160)
+                pygame.draw.line(screen, (60, 10, 10),
+                                 (crack_x, 80), (crack_x + random.randint(-20, 20), HEIGHT - 100), 2)
+            draw_text(screen, "VICTOIRE !", (WIDTH // 2, title_y), (255, 60, 60), FONT_BIG, center=True)
+            draw_text(screen, "Tu as survécu à l'enfer du labyrinthe...", (WIDTH // 2, subtitle_y), (220, 120, 120), FONT_BIG, center=True)
+            draw_text(screen, "Mais ce souvenir te hantera à jamais...", (WIDTH // 2, hint1_y), (180, 80, 80), FONT, center=True)
+            enter_label = "Entrée pour aller à l'accueil"
+            quit_label = "Q pour quitter"
+            # calcul de la largeur max pour ajuster un fond si nécessaire (optionnel)
+            enter_w, enter_h = FONT.size(enter_label)
+            quit_w, quit_h = FONT.size(quit_label)
+            base_y = hint2_y
+            draw_text(screen, enter_label, (WIDTH // 2, base_y), (255, 180, 180), FONT, center=True)
+            draw_text(screen, quit_label, (WIDTH // 2, base_y + 32), (255, 150, 150), FONT, center=True)
+            pygame.display.flip()
+            clock.tick(FPS)
+
+
 # ---------- Main ----------
 def main():
     play_theme()
     gs = GameState()
-    scenes = {0: IntroScene(gs), 1: MazeScene(gs), 2: RiddleScene(gs), 3: HiddenScene(gs), 4: VictoryScene(gs),
-              5: GameOverScene(gs)}
-    while True: scenes[gs.scene_index].run()
+    # Fabrique de scènes pour recréer une nouvelle instance à chaque entrée de scène
+    scene_factory = {
+        0: lambda: IntroScene(gs),
+        1: lambda: MazeScene(gs),
+        2: lambda: RiddleScene(gs),
+        3: lambda: HiddenScene(gs),
+        4: lambda: VictoryScene(gs),
+        5: lambda: GameOverScene(gs),
+        6: lambda: VictoryHorrorScene(gs)
+    }
+    current_idx = None
+    current_scene = None
+    while True:
+        if gs.reload_scene:
+            gs.reload_scene = False
+            current_scene = scene_factory[gs.scene_index]()
+            current_idx = gs.scene_index
+        elif current_idx != gs.scene_index or current_scene is None:
+            current_idx = gs.scene_index
+            current_scene = scene_factory[current_idx]()
+        current_scene.run()
 
 
 if __name__ == "__main__":
