@@ -152,11 +152,23 @@ class GameState:
         self.level = 1
         self.flash_red = 0  # Durée du flash rouge en frames
         self.reload_scene = False  # Demande de recharger la même scène (ex: labyrinthe niveau suivant)
+        # Gestion du marais (utilisable une seule fois)
+        self.marsh_used = False
+        # Sauvegarde du labyrinthe au moment de la mort (avant envoi au marais)
+        self.saved_maze_grid = None
+        self.saved_level = None
+        # Reprise: si défini, MazeScene utilisera cette grille au lieu d'en générer une
+        self.resume_maze_grid = None
 
     def fail(self):
         self.errors += 1
         self.flash_red = 10  # 0,5s à 60 FPS
-        if self.errors >= ERRORS_MAX: self.scene_index = 3
+        # Atteinte du seuil d'erreurs: envoie au marais si pas encore utilisé, sinon Game Over
+        if self.errors >= ERRORS_MAX:
+            if self.marsh_used:
+                self.scene_index = 5
+            else:
+                self.scene_index = 3
 
 
 # ---------- Génération labyrinthe ----------
@@ -394,7 +406,12 @@ class MazeScene:
             size = 27  # Moyen
         else:
             size = 37  # Difficile
-        self.grid = generate_maze(size, size)
+        # Reprise éventuelle après succès du marais
+        if self.gs.resume_maze_grid is not None:
+            self.grid = self.gs.resume_maze_grid
+            self.gs.resume_maze_grid = None
+        else:
+            self.grid = generate_maze(size, size)
         self.player = self.find_char("S");
         self.steps = 0;
         self.step_limit = 600 + 200 * (gs.level - 1)
@@ -465,7 +482,11 @@ class MazeScene:
                 self.ogre = [1, 1]
         # MazeScene : transition
         if self.gs.errors >= ERRORS_MAX:
-            self.gs.scene_index = 3  # Marais
+            # Sauvegarde du labyrinthe courant pour reprise après marais (si pas encore utilisé)
+            if not self.gs.marsh_used and self.gs.saved_maze_grid is None:
+                self.gs.saved_maze_grid = list(self.grid)
+                self.gs.saved_level = self.gs.level
+            # La destination (marais ou Game Over) est décidée dans GameState.fail
         elif self.grid[self.player[1]][self.player[0]] == "E":
             # Pas de délai: transition immédiate
             if self.gs.level < LEVELS:
@@ -782,6 +803,14 @@ class HiddenScene:
         self.generate()
         self.bg = pygame.Surface((WIDTH, HEIGHT));
         self.draw_bg(self.bg)
+        # Image de fond marais si disponible
+        self.bg_img = None
+        try:
+            img_path = os.path.join("assets", "marais.jpg")
+            if os.path.exists(img_path):
+                self.bg_img = pygame.image.load(img_path).convert()
+        except Exception as e:
+            self.bg_img = None
 
         # Effets d'horreur pour les marais
         self.horror_particles = []
@@ -862,8 +891,16 @@ class HiddenScene:
             for e in pygame.event.get():
                 if e.type == pygame.MOUSEBUTTONDOWN and e.button == 1: self.handle_click(e.pos)
 
-            # Fond sombre avec overlay rouge pulsant
-            screen.blit(self.bg, (0, 0))
+            # Fond: image marais si dispo sinon fond généré
+            if self.bg_img is not None:
+                win_w, win_h = screen.get_size()
+                try:
+                    scaled = pygame.transform.smoothscale(self.bg_img, (win_w, win_h))
+                    screen.blit(scaled, (0, 0))
+                except Exception:
+                    screen.blit(self.bg, (0, 0))
+            else:
+                screen.blit(self.bg, (0, 0))
 
             # Overlay rouge pulsant
             self.red_overlay_alpha += self.overlay_dir * 1
@@ -916,7 +953,16 @@ class HiddenScene:
             draw_text(screen, f"Objets maudits trouvés: {found}/3", (16, 80), (200, 100, 100))
             draw_errors(self.gs.errors)
             if found == 3:
-                self.gs.scene_index = 4  # Page victoire objets maudits
+                # Succès du marais: une seule utilisation autorisée
+                self.gs.marsh_used = True
+                # Préparer la reprise du labyrinthe où on a échoué
+                if self.gs.saved_maze_grid is not None and self.gs.saved_level is not None:
+                    self.gs.level = self.gs.saved_level
+                    self.gs.resume_maze_grid = self.gs.saved_maze_grid
+                # On revient au labyrinthe avec 4 vies restantes
+                self.gs.errors = ERRORS_MAX - 4
+                self.gs.flash_red = 0
+                self.gs.scene_index = 1
             pygame.display.flip();
             clock.tick(FPS)
 
